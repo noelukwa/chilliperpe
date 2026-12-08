@@ -24,9 +24,6 @@
     }
   },
   "vars": {
-    "NEXT_PUBLIC_DEVNET_RPC": "https://api.devnet.solana.com",
-    "DEVNET_RPC": "https://solana-devnet.api.onfinality.io/public",
-    "PYTH_RPC": "https://solana-rpc.publicnode.com",
     "PYTH_HERMES_URL": "https://hermes.pyth.network",
     "NEXT_PUBLIC_KEEPER": "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu",
     "GAS_RESERVE_SOL": "0.25"

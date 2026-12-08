@@ -12,7 +12,7 @@ import { fairUpProbability } from "@/lib/pulse";
 import { useBurnerWallet } from "@/lib/useBurnerWallet";
 import { useLivePrice } from "@/lib/useLivePrice";
 import {
-  DEVNET_RPC,
+  getDevnetRpc,
   useCandles,
   useFills,
   usePositions,
@@ -55,9 +55,10 @@ export default function Home() {
   const livePrice = tape.price ?? price?.price ?? null;
   const { markets, reload, connection } = usePulseMarkets();
   const { stats, reload: reloadStats } = usePulseStats();
+  const browserRpc = useMemo(() => getDevnetRpc(), []);
   const wallet = useBurnerWallet({
     storageKey: "solana-pulse",
-    rpc: DEVNET_RPC,
+    rpc: browserRpc,
   });
   const [tick, setTick] = useState(0);
   const positions = usePositions(connection, wallet.publicKey, markets, tick);

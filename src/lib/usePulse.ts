@@ -19,8 +19,12 @@ import type { OhlcCandle } from "@/app/api/price/route";
 import type { PulseStats } from "@/app/api/stats/route";
 import type { Fill } from "@/app/api/fills/route";
 
-export const DEVNET_RPC =
-  process.env.NEXT_PUBLIC_DEVNET_RPC || "https://api.devnet.solana.com";
+/** Browser RPC endpoint: uses same-origin `/api/rpc` proxy so OrbitFlare/Helius secrets stay server-side. */
+export function getDevnetRpc(): string {
+  if (process.env.NEXT_PUBLIC_DEVNET_RPC) return process.env.NEXT_PUBLIC_DEVNET_RPC;
+  if (typeof window !== "undefined") return `${window.location.origin}/api/rpc`;
+  return "https://api.devnet.solana.com";
+}
 
 export const KEEPER = new PublicKey(
   process.env.NEXT_PUBLIC_KEEPER || "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu",
@@ -199,7 +203,7 @@ export function useFills(wallet: string | null, tick: number) {
 
 /** The keeper's markets, refreshed every 15 s (public devnet RPC rate-limits). */
 export function usePulseMarkets(intervalMs = 15_000) {
-  const conn = useMemo(() => makeConnection(DEVNET_RPC), []);
+  const conn = useMemo(() => makeConnection(getDevnetRpc()), []);
   const reader = useMemo(() => PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC), [conn]);
   const [markets, setMarkets] = useState<PulseMarket[] | null>(null);
   const [error, setError] = useState<string | null>(null);
