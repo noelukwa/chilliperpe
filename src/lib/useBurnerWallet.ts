@@ -16,7 +16,6 @@ import {
   DEVNET,
   type Balances,
   createBurnerClient,
-  LOW,
   ensureFunded,
   exportBurner,
   getBalances,
@@ -48,26 +47,7 @@ export function useBurnerWallet(opts: { storageKey?: string; rpc?: string } = {}
     if (!keypair) return;
     let cancelled = false;
     setStatus("funding");
-    (async () => {
-      let { balances, fund } = await ensureFunded(connection, keypair.publicKey);
-      // Pulse: the faucet's SOL drip can be dry; fall back to our own gas station for fees.
-      if (balances.sol < LOW.sol) {
-        const res = await fetch("/api/gas", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ wallet: keypair.publicKey.toBase58() }),
-        }).catch(() => null);
-        if (res?.ok) {
-          const { signature } = (await res.json()) as { signature?: string };
-          if (signature) await connection.confirmTransaction(signature, "confirmed");
-          balances = await getBalances(connection, keypair.publicKey);
-        } else if (res) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string };
-          fund = { funded: false, reason: `no SOL for fees (${body.error ?? res.status})` };
-        }
-      }
-      return { balances, fund };
-    })().then(({ balances, fund }) => {
+    ensureFunded(connection, keypair.publicKey).then(({ balances, fund }) => {
       if (cancelled) return;
       setBalances(balances);
       const empty = balances.sol === 0 || balances.usdc === 0;

@@ -3,7 +3,8 @@
  * wallet extension and no devnet setup.
  *
  * On first load, a keypair is created in the browser (localStorage) and funded
- * by the pm-AMM faucet (1,000 mUSDC + a little devnet SOL for fees). The
+ * by our own /api/gas faucet (practice mUSDC + a little devnet SOL for fees; the
+ * pm-AMM faucet is offline). The
  * returned client signs with it directly — no popups.
  *
  * DEVNET ONLY: the secret key lives in localStorage. Never use this pattern
@@ -29,7 +30,8 @@ export const DEVNET = {
   rpc: "https://api.devnet.solana.com",
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
   usdcMint: new PublicKey("3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"), // mUSDC, 6 dp
-  faucetUrl: "https://pm-amm-devnet.vercel.app/api/faucet",
+  // Same-origin: paid from the keeper wallet (the pm-AMM faucet is offline).
+  faucetUrl: "/api/gas",
 };
 
 /** Change it per app so two apps on the same domain don't share a wallet. */
@@ -93,7 +95,7 @@ export type FundResult =
   | { funded: false; reason: string; retryAfterSecs?: number };
 
 /**
- * Ask the faucet for mUSDC (+ devnet SOL for fees) as a "player" wallet.
+ * Ask the faucet for mUSDC (+ devnet SOL for fees).
  * Never throws: a refusal (e.g. 1 claim per wallet per hour) comes back as
  * `{ funded: false, reason }` so the UI can show it.
  */
@@ -102,15 +104,21 @@ export async function fundBurner(connection: Connection, owner: PublicKey): Prom
     const res = await fetch(DEVNET.faucetUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ wallet: owner.toBase58(), role: "player" }),
+      body: JSON.stringify({ wallet: owner.toBase58() }),
     });
-    const body = await res.json();
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      signature?: string;
+      usdc?: number;
+      sol?: number;
+    };
     if (!res.ok) {
       const retry = Number(res.headers.get("Retry-After")) || undefined;
       return { funded: false, reason: body.error ?? `faucet ${res.status}`, retryAfterSecs: retry };
     }
+    if (!body.signature) return { funded: false, reason: "already funded" };
     await connection.confirmTransaction(body.signature, "confirmed");
-    return { funded: true, signature: body.signature, usdc: body.amount, sol: body.sol ?? 0 };
+    return { funded: true, signature: body.signature, usdc: body.usdc ?? 0, sol: body.sol ?? 0 };
   } catch (e) {
     // fetch() only throws on network / CORS failures, with a cryptic message.
     const msg = e instanceof Error ? e.message : String(e);
