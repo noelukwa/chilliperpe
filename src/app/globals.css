@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+:root {
+  --background: #06080d;
+  --foreground: #f5f7fa;
+
+  /* Apple / Emil motion tokens */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Flat surface tokens */
+  --surface: #0d1118;
+  --surface-raised: #131823;
+  --surface-well: #080b11;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  color-scheme: dark;
+  background: var(--background);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Flat surfaces (class names kept from the earlier glass theme) */
+.glass-chrome {
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.glass-drawer {
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.glass-well {
+  background: var(--surface-well);
+  border: 1px solid var(--line);
+}
+
+.glass-pill {
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+}
+
+/* Apple typography tracking by optical size */
+.type-display {
+  letter-spacing: -0.028em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.type-title {
+  letter-spacing: -0.018em;
+  line-height: 1.15;
+}
+
+.type-micro {
+  letter-spacing: 0.05em;
+  line-height: 1.2;
+}
+
+/* Tactile press feedback — instant on pointer-down, never transition: all */
+.pressable {
+  transition:
+    transform 140ms var(--ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+  will-change: transform;
+}
+
+.pressable:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Solid Long / Short trade buttons */
+.btn-long {
+  background: #10b981;
+  color: #03150e;
+}
+.btn-short {
+  background: #f43f5e;
+  color: #1f040a;
+}
+@media (hover: hover) and (pointer: fine) {
+  .btn-long:hover:not(:disabled) {
+    background: #34d399;
+  }
+  .btn-short:hover:not(:disabled) {
+    background: #fb7185;
+  }
+}
+
+/* Smooth drawer slide (symmetric path, Apple drawer curve) */
+.drawer-panel {
+  transition:
+    transform 260ms var(--ease-drawer),
+    opacity 200ms var(--ease-out);
+  will-change: transform, opacity;
+}
+
+.drawer-closed {
+  transform: translateX(-104%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.drawer-open {
+  transform: translateX(0);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Interruptible toast pill */
+.toast-pill {
+  transition:
+    transform 200ms var(--ease-out),
+    opacity 180ms var(--ease-out);
+}
+
+/* Subtle custom scrollbar inside drawers */
+.thin-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Reduced motion & reduced transparency accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .pressable,
+  .drawer-panel,
+  .toast-pill {
+    transition: opacity 160ms ease, background-color 160ms ease, border-color 160ms ease;
+    transform: none !important;
+  }
+  .drawer-closed {
+    display: none;
+  }
+}
