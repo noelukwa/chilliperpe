@@ -4,6 +4,8 @@ Zero-liquidation **5m, 15m, and 1h SOL/USD binary perps** on Solana, priced by t
 
 Built for the Solana Foundation's [Perps & Prediction Markets Hackathon](https://hackathons.solana.com/hackathons/perps-and-prediction-markets).
 
+**Live demo: [chilliperpe.tobolabs.workers.dev](https://chilliperpe.tobolabs.workers.dev/)**. Open it and you get a funded devnet practice wallet (100 mUSDC) automatically; no wallet extension needed.
+
 ---
 
 ## Why chilliperpe?
