@@ -1,0 +1,14 @@
+# chilliperpe keeper: opens and settles rounds. A worker with no HTTP service.
+# Deploy: pnpm keeper:deploy   Secrets: KEEPER_SECRET_KEY, DEVNET_RPC, PYTH_RPC
+app = "chilliperpe-keeper"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

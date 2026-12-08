@@ -10,6 +10,7 @@
  *   PYTH_RPC         (default public mainnet)
  *   PYTH_HERMES_URL  (default https://hermes.pyth.network)
  *   KEEPER_WALLET    (default ./keeper-wallet.json, created if missing; devnet only)
+ *   KEEPER_SECRET_KEY (optional: the wallet as a JSON byte array or base58, used instead of the file)
  *   KEEPER_CADENCES  (comma-separated subset of 5m,15m,1h; default all)
  *
  * Every tick (5 s):
@@ -23,6 +24,7 @@
  *      retrying transient RPC errors instead of leaking liquidity.
  */
 import fs from "node:fs";
+import bs58 from "bs58";
 import {
   ComputeBudgetProgram,
   Connection,
@@ -63,6 +65,11 @@ const MAX_PRICE_AGE_OPEN = 120;
 const MIN_DURATION = 315;
 /** Max skew allowed if falling back to live mainnet Pyth when Hermes is unreachable. */
 const MAX_FALLBACK_SETTLE_SKEW = 30;
+/** Claim LP residuals and winnings only for rounds that ended within this many seconds. */
+const HOUSEKEEPING_WINDOW = 3 * 60 * 60;
+/** Rounds expired longer than this are not retried each tick. */
+const STALE_SETTLE_SECS = 10 * 60;
+const staleLogged = new Set<string>();
 
 const enabledCadences = (() => {
   const raw = process.env.KEEPER_CADENCES?.trim();
@@ -77,6 +84,13 @@ const log = (...a: unknown[]) => console.log(new Date().toISOString().slice(11, 
 const nowSecs = () => Math.floor(Date.now() / 1000);
 
 function loadWallet(): Keypair {
+  // On a server (Fly), the key comes from a secret: a JSON byte array or base58
+  const secret = process.env.KEEPER_SECRET_KEY?.trim();
+  if (secret) {
+    return Keypair.fromSecretKey(
+      secret.startsWith("[") ? Uint8Array.from(JSON.parse(secret)) : bs58.decode(secret),
+    );
+  }
   if (fs.existsSync(WALLET_FILE)) {
     return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(fs.readFileSync(WALLET_FILE, "utf8"))));
   }
@@ -230,6 +244,15 @@ async function resolveExpired(livePrice: PythPrice) {
   const now = nowSecs();
   for (const m of markets) {
     if (m.account.resolved || now < m.endTs) continue;
+    // Without a Hermes key, only a live price within MAX_FALLBACK_SETTLE_SKEW can settle a
+    // round, so one that missed it can't be settled here. Skip it so it doesn't slow every tick.
+    if (now - m.endTs > STALE_SETTLE_SECS) {
+      if (!staleLogged.has(m.pda.toBase58())) {
+        staleLogged.add(m.pda.toBase58());
+        log(`skipping ${m.pda.toBase58().slice(0, 8)}: expired ${now - m.endTs}s ago, needs a Hermes key to settle`);
+      }
+      continue;
+    }
 
     // Prefer Pyth Hermes historical lookup for the exact first price at/after m.endTs.
     let settlePrice: PythPrice | null = null;
@@ -298,8 +321,11 @@ function isTerminalClaimError(e: unknown): boolean {
 
 /** Get the keeper's liquidity back out of settled markets, retrying transient RPC failures. */
 async function housekeeping() {
+  // Only recent rounds: older ones were claimed by earlier runs (the claimed sets aren't
+  // persisted), and re-trying hundreds of them blocked the tick past settlement windows.
+  const since = nowSecs() - HOUSEKEEPING_WINDOW;
   for (const m of markets) {
-    if (!m.account.resolved) continue;
+    if (!m.account.resolved || m.endTs < since) continue;
     const key = m.pda.toBase58();
 
     if (!lpClaimed.has(key)) {
