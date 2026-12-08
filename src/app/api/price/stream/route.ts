@@ -158,7 +158,7 @@ class Feed {
     const src = REST_SOURCES[this.restIdx];
     try {
       const res = await fetch(src.url, {
-        headers: { accept: "application/json", "user-agent": "solana-pulse/0.1" },
+        headers: { accept: "application/json", "user-agent": "chilliperpe/0.1" },
         signal: AbortSignal.timeout(4_000),
         cache: "no-store",
       });
@@ -218,7 +218,7 @@ function workersStream(req: Request) {
         const src = REST_SOURCES[restIdx];
         try {
           const res = await fetch(src.url, {
-            headers: { accept: "application/json", "user-agent": "solana-pulse/0.1" },
+            headers: { accept: "application/json", "user-agent": "chilliperpe/0.1" },
             signal: AbortSignal.timeout(3_500),
             cache: "no-store",
           });

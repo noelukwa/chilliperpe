@@ -1,4 +1,4 @@
-# Pulse
+# chilliperpe
 
 Zero-liquidation **5m, 15m, and 1h SOL/USD binary perps** on Solana, priced by the [PREDICT pm-AMM](https://predict-pm-amm.dev) and automatically settled from **Pyth's SOL/USD price feed** with verifiable on-chain receipts.
 
@@ -6,7 +6,7 @@ Built for the Solana Foundation's [Perps & Prediction Markets Hackathon](https:/
 
 ---
 
-## Why Pulse?
+## Why chilliperpe?
 
 Short-expiry crypto directional markets are **0DTE, capped-risk, zero-liquidation perps**: take high-conviction 5m, 15m, or 1h views on SOL without getting wicked out mid-round, see your exact payout upfront, track live unrealized PnL% & entry markers on the chart, and close early in one tap.
 
@@ -25,7 +25,7 @@ Rolling micro-expiry markets expose the failure modes of every other prediction-
 
 | Market Design | Cold-Start Liquidity (100+ daily rounds) | Near-Expiry LP Risk | Upfront Payouts & Early Exit |
 |---|---|---|---|
-| **Dynamic pm-AMM (Pulse)** | Instant from a single LP deposit | **Uniform LVR** via $L_{\text{eff}} = L_0\sqrt{T-t}$ matching Brownian diffusion | Exact quotes + instant mid-round cash-out |
+| **Dynamic pm-AMM (chilliperpe)** | Instant from a single LP deposit | **Uniform LVR** via $L_{\text{eff}} = L_0\sqrt{T-t}$ matching Brownian diffusion | Exact quotes + instant mid-round cash-out |
 | **Order Book (CLOB)** | Thin; MMs won't quote 100+ short markets/day | Market makers pull quotes before close | Depends on resting book depth |
 | **Static LMSR / CPMM** | Instant from a single LP | Severe adverse selection at $T - 30\text{s}$ | High slippage near $0$ / $1$; unbounded LVR |
 | **Parimutuel Pool** | Needs opposing flow on both sides | No LP required | Final odds unknown until close; locked until expiry |
@@ -38,7 +38,7 @@ Rolling micro-expiry markets expose the failure modes of every other prediction-
 
 - **Why Solana:** Sub-second confirmations and ~$0.00025 fees make 5m/15m rounds and atomic multi-round `Claim all` transactions economically viable, while Pyth publishes natively on Solana.
 - **Mainnet migration:** The pm-AMM program (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`) is already live on mainnet-beta—switching collateral is a one-constant change to Circle USDC (`EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v`), paired with embedded wallets / Wallet Standard replacing devnet `localStorage` burners.
-- **Trustless settlement roadmap:** Today, pm-AMM `resolve_market` is authority-only, so Pulse uses a keeper with verifiable Hermes receipts. Because pm-AMM supports a **PDA as `market.authority`**, the next milestone is a compact Anchor resolver program that verifies Pyth `PriceUpdateV2` on-chain via CPI and resolves markets permissionlessly once `endTs` passes.
+- **Trustless settlement roadmap:** Today, pm-AMM `resolve_market` is authority-only, so chilliperpe uses a keeper with verifiable Hermes receipts. Because pm-AMM supports a **PDA as `market.authority`**, the next milestone is a compact Anchor resolver program that verifies Pyth `PriceUpdateV2` on-chain via CPI and resolves markets permissionlessly once `endTs` passes.
 
 ---
 
@@ -56,7 +56,7 @@ The keeper wallet needs **devnet SOL** (~0.04 SOL rent per market; set `KEEPER_C
 
 ## Deploy to Cloudflare Workers
 
-Pulse is pre-configured for **Cloudflare Workers** via `@opennextjs/cloudflare` (`open-next.config.ts` + `wrangler.jsonc`) with Workers-safe SSE streaming and `nodejs_compat`.
+chilliperpe is pre-configured for **Cloudflare Workers** via `@opennextjs/cloudflare` (`open-next.config.ts` + `wrangler.jsonc`) with Workers-safe SSE streaming and `nodejs_compat`.
 
 ```bash
 # 1. Authenticate Wrangler once

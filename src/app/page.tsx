@@ -245,7 +245,7 @@ export default function Home() {
               <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-400" />
             </span>
             <span className="type-title hidden text-[15px] font-semibold text-white sm:inline">
-              Pulse
+              chilliperpe
             </span>
           </div>
 

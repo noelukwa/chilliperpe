@@ -12,7 +12,7 @@ const TIMEOUT = 5_000;
 
 async function getJson(url: string): Promise<unknown> {
   const res = await fetch(url, {
-    headers: { accept: "application/json", "user-agent": "solana-pulse/0.1" },
+    headers: { accept: "application/json", "user-agent": "chilliperpe/0.1" },
     signal: AbortSignal.timeout(TIMEOUT),
     cache: "no-store",
   });

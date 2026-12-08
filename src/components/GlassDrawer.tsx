@@ -284,7 +284,7 @@ export function GlassDrawer({
                           <button
                             type="button"
                             onClick={() => {
-                              const txt = `Won ${usd(claimable)} calling SOL ${s.winner === "yes" ? "LONG" : "SHORT"} (${m.cadence}) on Pulse — Pyth settled on Solana.`;
+                              const txt = `Won ${usd(claimable)} calling SOL ${s.winner === "yes" ? "LONG" : "SHORT"} (${m.cadence}) on chilliperpe — Pyth settled on Solana.`;
                               navigator.clipboard?.writeText(txt).then(() => {
                                 setCopiedId(k);
                                 setTimeout(() => setCopiedId(null), 1500);
