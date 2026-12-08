@@ -2,7 +2,7 @@
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "solana-pulse",
   "main": ".open-next/worker.js",
-  "compatibility_date": "2026-12-01",
+  "compatibility_date": "2026-12-08",
   "compatibility_flags": [
     "nodejs_compat",
     "global_fetch_strictly_public"
@@ -18,7 +18,10 @@
     }
   ],
   "observability": {
-    "enabled": true
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
   },
   "vars": {
     "NEXT_PUBLIC_DEVNET_RPC": "https://api.devnet.solana.com",
