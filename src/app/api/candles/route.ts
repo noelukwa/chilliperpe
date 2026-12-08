@@ -3,8 +3,7 @@ import type { OhlcCandle } from "@/app/api/price/route";
 export const dynamic = "force-dynamic";
 
 /**
- * Real 1-minute SOL/USD OHLC for the chart. Exchanges are tried in order; the
- * first one that answers wins. Settlement never uses these — it uses Pyth.
+ * Real 1-minute SOL/USD OHLC for the chart, from the freshest exchange that answers. Settlement never uses these — it uses Pyth.
  */
 type Source = { name: string; fetch: () => Promise<OhlcCandle[]> };
 
@@ -69,24 +68,37 @@ const SOURCES: Source[] = [
 
 let cache: { at: number; source: string; candles: OhlcCandle[] } | null = null;
 
+/** A source whose newest candle is at most this old is considered live. */
+const FRESH_SECS = 120;
+
 export async function GET() {
   if (cache && Date.now() - cache.at < 5_000) {
     return Response.json({ source: cache.source, candles: cache.candles });
   }
-  const errors: string[] = [];
-  for (const s of SOURCES) {
-    try {
+  // Ask every exchange at once and use the freshest. Coinbase's candle endpoint can lag
+  // several minutes, which left a gap before the forming candle on the chart.
+  const results = await Promise.allSettled(
+    SOURCES.map(async (s) => {
       const candles = (await s.fetch())
         .filter((c) => Number.isFinite(c.t) && c.c > 0 && c.h >= c.l)
         .sort((a, b) => a.t - b.t)
         .slice(-300);
       if (candles.length < 10) throw new Error(`${s.name}: only ${candles.length} candles`);
-      cache = { at: Date.now(), source: s.name, candles };
-      return Response.json({ source: s.name, candles });
-    } catch (e) {
-      errors.push(e instanceof Error ? e.message : String(e));
-    }
+      return { source: s.name, candles };
+    }),
+  );
+  const now = Date.now() / 1000;
+  const ok = results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  const age = (x: { candles: OhlcCandle[] }) => now - x.candles[x.candles.length - 1].t;
+  // First fresh source in SOURCES order; if none is fresh, the least stale.
+  const best = ok.find((x) => age(x) <= FRESH_SECS) ?? ok.sort((a, b) => age(a) - age(b))[0];
+  if (best) {
+    cache = { at: Date.now(), ...best };
+    return Response.json(best);
   }
+  const errors = results.flatMap((r) =>
+    r.status === "rejected" ? [r.reason instanceof Error ? r.reason.message : String(r.reason)] : [],
+  );
   if (cache) return Response.json({ source: cache.source, candles: cache.candles, stale: true });
   return Response.json({ error: errors.join("; "), candles: [] }, { status: 502 });
 }
