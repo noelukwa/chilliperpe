@@ -22,14 +22,24 @@ export const dynamic = "force-dynamic";
  */
 const DRIP = 0.01;
 const BELOW = 0.005;
-const RESERVE_SOL = Number(process.env.GAS_RESERVE_SOL || "0.25");
 const HOUR_MS = 60 * 60 * 1000;
 const MAX_IP_DRIPS_PER_HOUR = 5;
 
-const conn = new Connection(process.env.DEVNET_RPC || "https://api.devnet.solana.com", "confirmed");
 const lastWalletDrip = new Map<string, number>();
 const ipDrips = new Map<string, number[]>();
 const inFlight = new Set<string>();
+let cachedConn: { url: string; conn: Connection } | null = null;
+
+function getConn(): Connection {
+  const url =
+    process.env.DEVNET_RPC ||
+    process.env.NEXT_PUBLIC_DEVNET_RPC ||
+    "https://solana-devnet-rpc.publicnode.com";
+  if (!cachedConn || cachedConn.url !== url) {
+    cachedConn = { url, conn: new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true }) };
+  }
+  return cachedConn.conn;
+}
 
 function clientIp(req: Request): string {
   const fwd = req.headers.get("x-forwarded-for");
@@ -83,11 +93,13 @@ export async function POST(req: Request) {
 
   inFlight.add(key);
   try {
+    const conn = getConn();
+    const reserveSol = Number(process.env.GAS_RESERVE_SOL || "0.25");
     const balance = (await conn.getBalance(wallet)) / LAMPORTS_PER_SOL;
     if (balance >= BELOW) return Response.json({ ok: true, sol: 0 });
 
     const payerBalance = (await conn.getBalance(payer.publicKey)) / LAMPORTS_PER_SOL;
-    if (payerBalance < DRIP + RESERVE_SOL) {
+    if (payerBalance < DRIP + reserveSol) {
       return Response.json({ error: "gas station reserve reached" }, { status: 503 });
     }
 

@@ -99,10 +99,13 @@ export function pythHermesProofUrl(publishTime: number): string {
 export async function readPythHistoricalSolUsd(
   targetTs: number,
   hermesBase = PYTH_HERMES_BASE,
+  apiKey = typeof process !== "undefined" ? process.env.PYTH_API_KEY : undefined,
 ): Promise<PythPrice> {
   const url = `${hermesBase}/v2/updates/price/${targetTs}?ids[]=${PYTH_SOL_USD_FEED_ID}&parsed=true`;
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (apiKey) headers.authorization = `Bearer ${apiKey}`;
   const res = await fetch(url, {
-    headers: { accept: "application/json" },
+    headers,
     signal: AbortSignal.timeout(8_000),
   });
   if (!res.ok) throw new Error(`Pyth Hermes ${res.status}`);

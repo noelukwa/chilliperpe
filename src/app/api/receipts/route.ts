@@ -5,10 +5,20 @@ export const dynamic = "force-dynamic";
 
 export type ReceiptWithSig = Receipt & { signature: string };
 
-const conn = new Connection(
-  process.env.DEVNET_RPC || process.env.NEXT_PUBLIC_DEVNET_RPC || "https://api.devnet.solana.com",
-  { commitment: "confirmed", disableRetryOnRateLimit: true },
-);
+let cachedConn: { url: string; conn: Connection } | null = null;
+function getConn(): Connection {
+  const url =
+    process.env.DEVNET_RPC ||
+    process.env.NEXT_PUBLIC_DEVNET_RPC ||
+    "https://solana-devnet-rpc.publicnode.com";
+  if (!cachedConn || cachedConn.url !== url) {
+    cachedConn = {
+      url,
+      conn: new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true }),
+    };
+  }
+  return cachedConn.conn;
+}
 
 /** Found receipts are immutable on-chain; negative lookups expire after 60 s. */
 const foundCache = new Map<string, ReceiptWithSig>();
@@ -27,6 +37,7 @@ async function lookupReceipt(market: PublicKey, deadline: number): Promise<Recei
   if (Date.now() > deadline) return null;
 
   try {
+    const conn = getConn();
     // getSignaturesForAddress returns SPL Memo strings directly in `s.memo` (zero getParsedTransaction calls needed!)
     const sigs = await conn.getSignaturesForAddress(market, { limit: 6 });
     for (const s of sigs) {

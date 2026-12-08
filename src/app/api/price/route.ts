@@ -20,19 +20,47 @@ export interface OhlcCandle {
   c: number;
 }
 
-const conn = new Connection(process.env.PYTH_RPC || "https://api.mainnet-beta.solana.com", {
-  commitment: "confirmed",
-  disableRetryOnRateLimit: true,
-});
+const connByUrl = new Map<string, Connection>();
+function getMainnetConns(): Connection[] {
+  const urls = [
+    process.env.PYTH_RPC,
+    "https://solana-rpc.publicnode.com",
+    "https://api.mainnet-beta.solana.com",
+  ].filter((u, i, a): u is string => Boolean(u) && a.indexOf(u) === i);
+  return urls.map((url) => {
+    let c = connByUrl.get(url);
+    if (!c) {
+      c = new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true });
+      connByUrl.set(url, c);
+    }
+    return c;
+  });
+}
 
 let latestCache: { at: number; price: PythPrice } | null = null;
 let candleCache: { at: number; candles: OhlcCandle[] } | null = null;
 const liveBuffer: PricePoint[] = [];
 
+async function fetchPythFromChain(): Promise<PythPrice> {
+  let lastErr: unknown = new Error("No Solana mainnet RPC configured");
+  for (const conn of getMainnetConns()) {
+    try {
+      return await readPythSolUsd(conn);
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
 async function fetchHermesLatest(): Promise<PythPrice> {
   const url = `${PYTH_HERMES_BASE}/v2/updates/price/latest?ids[]=${PYTH_SOL_USD_FEED_ID}&parsed=true`;
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (process.env.PYTH_API_KEY) {
+    headers.authorization = `Bearer ${process.env.PYTH_API_KEY}`;
+  }
   const res = await fetch(url, {
-    headers: { accept: "application/json" },
+    headers,
     signal: AbortSignal.timeout(5_000),
   });
   if (!res.ok) throw new Error(`Hermes ${res.status}`);
@@ -92,43 +120,44 @@ async function fetchSeedCandles(anchorTs: number): Promise<OhlcCandle[]> {
       }
     }
   } catch {
-    // Fall through to Hermes historical sampling
+    // Fall through
   }
 
-  // 2. Fallback: sample 15 timestamps over the past 60m from Pyth Hermes
-  try {
-    const step = 4 * 60;
-    const targets: number[] = [];
-    for (let t = anchorTs - 60 * 60; t < anchorTs; t += step) {
-      targets.push(t);
-    }
-    const settled = await Promise.allSettled(
-      targets.map((t) => readPythHistoricalSolUsd(t, PYTH_HERMES_BASE)),
-    );
-    const pts: PricePoint[] = [];
-    for (const r of settled) {
-      if (r.status === "fulfilled" && r.value.price > 0) {
-        pts.push({ t: r.value.publishTime, p: r.value.price });
+  // 2. Fallback: sample Pyth Hermes historical timestamps only if PYTH_API_KEY is configured
+  if (process.env.PYTH_API_KEY) {
+    try {
+      const step = 4 * 60;
+      const targets: number[] = [];
+      for (let t = anchorTs - 60 * 60; t < anchorTs; t += step) {
+        targets.push(t);
       }
+      const settled = await Promise.allSettled(
+        targets.map((t) => readPythHistoricalSolUsd(t, PYTH_HERMES_BASE)),
+      );
+      const pts: PricePoint[] = [];
+      for (const r of settled) {
+        if (r.status === "fulfilled" && r.value.price > 0) {
+          pts.push({ t: r.value.publishTime, p: r.value.price });
+        }
+      }
+      pts.sort((a, b) => a.t - b.t);
+      if (pts.length >= 4) {
+        const out: OhlcCandle[] = pts.map((pt, i) => {
+          const o = i > 0 ? pts[i - 1].p : pt.p;
+          const c = pt.p;
+          return { t: pt.t, o, h: Math.max(o, c), l: Math.min(o, c), c };
+        });
+        candleCache = { at: Date.now(), candles: out };
+        return out;
+      }
+    } catch {
+      // Keep existing cache
     }
-    pts.sort((a, b) => a.t - b.t);
-    if (pts.length >= 4) {
-      const out: OhlcCandle[] = pts.map((pt, i) => {
-        const o = i > 0 ? pts[i - 1].p : pt.p;
-        const c = pt.p;
-        return { t: pt.t, o, h: Math.max(o, c), l: Math.min(o, c), c };
-      });
-      candleCache = { at: Date.now(), candles: out };
-      return out;
-    }
-  } catch {
-    // Keep existing cache
   }
 
   return candleCache?.candles ?? [];
 }
 
-/** Bucket live Pyth ticks into real OHLC candles (15s buckets when no benchmark history, else 60s). */
 function buildCandles(seed: OhlcCandle[], live: PricePoint[], anchorTs: number): OhlcCandle[] {
   const bucketSecs = seed.length >= 6 ? 60 : 15;
   const map = new Map<number, OhlcCandle>();
@@ -170,9 +199,13 @@ export async function GET() {
     if (!latestCache || Date.now() - latestCache.at > 2_000) {
       let price: PythPrice;
       try {
-        price = await readPythSolUsd(conn);
-      } catch {
-        price = await fetchHermesLatest();
+        price = await fetchPythFromChain();
+      } catch (chainErr) {
+        if (process.env.PYTH_API_KEY) {
+          price = await fetchHermesLatest();
+        } else {
+          throw chainErr;
+        }
       }
       latestCache = { at: Date.now(), price };
       const last = liveBuffer[liveBuffer.length - 1];
@@ -196,6 +229,15 @@ export async function GET() {
       annualizedVol,
     });
   } catch (e) {
+    if (latestCache) {
+      return Response.json({
+        ...latestCache.price,
+        account: PYTH_SOL_USD.toBase58(),
+        history: liveBuffer,
+        candles: [],
+        annualizedVol: estimateAnnualizedVol(liveBuffer),
+      });
+    }
     return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 502 });
   }
 }

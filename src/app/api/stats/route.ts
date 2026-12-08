@@ -12,19 +12,28 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const RPC =
-  process.env.DEVNET_RPC || process.env.NEXT_PUBLIC_DEVNET_RPC || "https://api.devnet.solana.com";
-const KEEPER = new PublicKey(
-  process.env.NEXT_PUBLIC_KEEPER || "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu",
-);
-const KEEPER_STR = KEEPER.toBase58();
 const USDC_MINT_STR = DEVNET_USDC.toBase58();
 
-const conn = new Connection(RPC, {
-  commitment: "confirmed",
-  disableRetryOnRateLimit: true,
-});
-const reader = PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC);
+let cachedRpc: { url: string; conn: Connection; reader: PmAmmClient } | null = null;
+function getRpc() {
+  const url =
+    process.env.DEVNET_RPC ||
+    process.env.NEXT_PUBLIC_DEVNET_RPC ||
+    "https://solana-devnet-rpc.publicnode.com";
+  if (!cachedRpc || cachedRpc.url !== url) {
+    const conn = new Connection(url, {
+      commitment: "confirmed",
+      disableRetryOnRateLimit: true,
+    });
+    cachedRpc = { url, conn, reader: PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC) };
+  }
+  return cachedRpc;
+}
+function getKeeperStr() {
+  return new PublicKey(
+    process.env.NEXT_PUBLIC_KEEPER || "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu",
+  ).toBase58();
+}
 
 export interface RecentTrade {
   signature: string;
@@ -105,6 +114,7 @@ function classifyTx(
   noMint: string,
   cadence: string,
   strike: number,
+  keeperStr: string,
 ): ParsedMarketEvent | null {
   if (!tx.meta || tx.meta.err) return null;
   const payerKey = tx.transaction.message.accountKeys[0];
@@ -114,7 +124,7 @@ function classifyTx(
       : "pubkey" in payerKey
         ? payerKey.pubkey.toBase58()
         : "";
-  if (!wallet || wallet === KEEPER_STR) return null;
+  if (!wallet || wallet === keeperStr) return null;
 
   const logs = tx.meta.logMessages ?? [];
   const isSwap = logs.some((l) => l.includes("Instruction: Swap"));
@@ -178,6 +188,8 @@ function classifyTx(
 
 async function computeStats(): Promise<PulseStats> {
   const deadline = Date.now() + SCAN_TIME_BUDGET_MS;
+  const { conn, reader } = getRpc();
+  const keeperStr = getKeeperStr();
 
   const ns = reader.program.account as unknown as {
     market: {
@@ -186,7 +198,7 @@ async function computeStats(): Promise<PulseStats> {
   };
   const all = await ns.market.all([
     { dataSize: MARKET_ACCOUNT_SIZE },
-    { memcmp: { offset: 8, bytes: KEEPER_STR } },
+    { memcmp: { offset: 8, bytes: keeperStr } },
   ]);
 
   const now = Math.floor(Date.now() / 1000);
@@ -283,6 +295,7 @@ async function computeStats(): Promise<PulseStats> {
           item.noMint,
           item.cadence,
           item.strike,
+          keeperStr,
         );
         txEventCache.set(item.signature, ev);
       } catch {

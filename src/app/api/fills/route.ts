@@ -23,20 +23,28 @@ export interface Fill {
   blockTime: number;
 }
 
-const RPC =
-  process.env.DEVNET_RPC ||
-  process.env.NEXT_PUBLIC_DEVNET_RPC ||
-  "https://api.devnet.solana.com";
-const KEEPER =
-  process.env.NEXT_PUBLIC_KEEPER ||
-  "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu";
 const USDC = DEVNET_USDC.toBase58();
 
-const conn = new Connection(RPC, {
-  commitment: "confirmed",
-  disableRetryOnRateLimit: true,
-});
-const reader = PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC);
+let cachedRpc: { url: string; conn: Connection; reader: PmAmmClient } | null = null;
+function getRpc() {
+  const url =
+    process.env.DEVNET_RPC ||
+    process.env.NEXT_PUBLIC_DEVNET_RPC ||
+    "https://solana-devnet-rpc.publicnode.com";
+  if (!cachedRpc || cachedRpc.url !== url) {
+    const conn = new Connection(url, {
+      commitment: "confirmed",
+      disableRetryOnRateLimit: true,
+    });
+    cachedRpc = { url, conn, reader: PmAmmClient.readOnly(conn, PROGRAM_ID, DEVNET_USDC) };
+  }
+  return cachedRpc;
+}
+function getKeeper() {
+  return (
+    process.env.NEXT_PUBLIC_KEEPER || "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu"
+  );
+}
 
 /** mint → { market, side } for every keeper market, refreshed every 30 s. */
 let mintCache: {
@@ -45,6 +53,7 @@ let mintCache: {
 } | null = null;
 async function mintMap() {
   if (mintCache && Date.now() - mintCache.at < 30_000) return mintCache.map;
+  const { reader } = getRpc();
   const ns = reader.program.account as unknown as {
     market: {
       all(
@@ -54,7 +63,7 @@ async function mintMap() {
   };
   const all = await ns.market.all([
     { dataSize: MARKET_ACCOUNT_SIZE },
-    { memcmp: { offset: 8, bytes: KEEPER } },
+    { memcmp: { offset: 8, bytes: getKeeper() } },
   ]);
   const map = new Map<string, { market: string; side: "yes" | "no" }>();
   for (const { publicKey, account } of all) {
@@ -137,6 +146,7 @@ export async function GET(req: Request) {
     );
   }
   try {
+    const { conn } = getRpc();
     const mints = await mintMap();
     const sigs = await conn.getSignaturesForAddress(owner, { limit: 60 });
 
