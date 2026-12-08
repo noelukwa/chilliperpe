@@ -27,10 +27,7 @@ const USDC = DEVNET_USDC.toBase58();
 
 let cachedRpc: { url: string; conn: Connection; reader: PmAmmClient } | null = null;
 function getRpc() {
-  const url =
-    process.env.DEVNET_RPC ||
-    process.env.NEXT_PUBLIC_DEVNET_RPC ||
-    "https://solana-devnet-rpc.publicnode.com";
+  const url = process.env.DEVNET_RPC || "https://solana-devnet.api.onfinality.io/public";
   if (!cachedRpc || cachedRpc.url !== url) {
     const conn = new Connection(url, {
       commitment: "confirmed",

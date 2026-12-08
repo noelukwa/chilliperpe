@@ -31,10 +31,7 @@ const inFlight = new Set<string>();
 let cachedConn: { url: string; conn: Connection } | null = null;
 
 function getConn(): Connection {
-  const url =
-    process.env.DEVNET_RPC ||
-    process.env.NEXT_PUBLIC_DEVNET_RPC ||
-    "https://solana-devnet-rpc.publicnode.com";
+  const url = process.env.DEVNET_RPC || "https://solana-devnet.api.onfinality.io/public";
   if (!cachedConn || cachedConn.url !== url) {
     cachedConn = { url, conn: new Connection(url, { commitment: "confirmed", disableRetryOnRateLimit: true }) };
   }

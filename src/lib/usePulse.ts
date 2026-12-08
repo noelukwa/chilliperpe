@@ -20,7 +20,7 @@ import type { PulseStats } from "@/app/api/stats/route";
 import type { Fill } from "@/app/api/fills/route";
 
 export const DEVNET_RPC =
-  process.env.NEXT_PUBLIC_DEVNET_RPC || "https://solana-devnet-rpc.publicnode.com";
+  process.env.NEXT_PUBLIC_DEVNET_RPC || "https://api.devnet.solana.com";
 
 export const KEEPER = new PublicKey(
   process.env.NEXT_PUBLIC_KEEPER || "6knYe1WpVUfsVdQdTMyybHh5LrQDxwzjLUW4irqj9zNu",
